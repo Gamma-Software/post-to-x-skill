@@ -1,0 +1,15 @@
+{
+  "name": "post-to-x-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Post a tweet or thread to X/Twitter by driving the real web UI with Playwright",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "login": "node scripts/post-x.mjs login",
+    "post": "node scripts/post-x.mjs post"
+  },
+  "dependencies": {
+    "playwright": "^1.55.0"
+  }
+}

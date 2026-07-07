@@ -1,47 +1,109 @@
 ---
-name: SKILL_SLUG
-description: ONE sentence — what the skill does AND when to trigger it. Pack trigger phrases a user would actually type ("do X", "fix Y", "set up Z") right into this line; the agent matches on it. Keep it specific and verb-led. Replace this whole block.
+name: post-to-x
+description: Post a tweet or a multi-tweet thread to X/Twitter from text or a file by driving the real x.com web UI with Playwright (reused browser session, no paid API). Trigger when the user says "post this to X", "tweet this", "post a thread on X/Twitter", "publish this on X", "share this on Twitter", or wants to auto-post to X without the paid API.
 ---
 
-# Skill Title
+# Post to X
 
-One-paragraph orientation: what this skill installs/does and the shape of the
-work. Lead with the outcome, not the mechanism.
+Publishes a tweet or thread to X/Twitter by driving **x.com in a real browser**,
+not the API. X removed the free API in Feb 2026 (pay-per-use: $0.015/post, $0.20
+with a link), so this reuses a browser session you log into **once by hand** and
+posts through the site itself. It uses the real Chrome binary + strips the
+automation flags to get past X's "browser not trusted" check.
 
 ```
-Step1 → Step2 → [human-in-the-loop gate] → Step3 → Verify → Clean up
+Login once (manual) → parse text/thread → compose in a headed dry-run → [user OK] → post for real
 ```
 
-## 1. <First phase>
+> **ToS + risk.** Automated posting is against X's ToS and can get an account
+> flagged. This is for **low-volume, human-paced self-posting** — a release
+> thread, a build-in-public update — not a bulk bot. Always dry-run first, keep
+> delays human, and never post on the user's behalf without an explicit go.
 
-Concrete, ordered instructions the agent follows. Prefer imperative voice
-("Copy X", "Run Y", "Read one generated file and spot-check"). State the *why*
-only where a future maintainer would otherwise simplify away something
-load-bearing.
+## 0. One-time setup
 
-## 2. <Second phase>
+The script needs **Playwright** and **Google Chrome** installed (Chrome is the
+trusted binary; Playwright only supplies the driver — no browser download).
 
-- Bullet the decision points (single repo vs. workspace, language coverage…).
-- Reference bundled assets by path: `assets/<file>`, `scripts/<file>`.
-- Call out the human-in-the-loop gates explicitly if any.
+```bash
+cd <skill-dir> && npm install          # installs playwright into the skill
+```
 
-## 3. Validate
+Then authenticate once — opens real Chrome; the user logs in by hand (password +
+2FA), the session persists to `~/.config/post-to-x/x-profile`:
 
-Don't declare success blind. List the gates: syntax, a real run, an edge-case
-check, and a measured recall/behavior check. A gate exists because skipping it
-shipped a bug at least once — say so.
+```bash
+node scripts/post-x.mjs login
+```
 
-## 4. Report
+If `channel: "chrome"` errors, Chrome isn't found — install Google Chrome (not
+just Chromium). The login window waits up to 5 min for a logged-in state.
 
-Summarize for the user: what was installed/changed, measurements, a
-gate/pass/evidence table, and what was skipped.
+## 1. Prepare the content
 
-<!--
-TEMPLATE NOTES (delete this block when authoring):
-- `name` MUST be the kebab-case slug and MUST match the repo skill dir name.
-- `description` is the single most important line — it drives triggering.
-  Write it last, after the body exists. Front-load trigger phrases.
-- Keep SKILL.md lean; push long material into references/*.md, code into
-  scripts/ or assets/. The agent reads references on demand.
-- Run the skill-creator skill to lint description quality if available.
--->
+Accept either inline text or a file:
+
+- **Single tweet** — `--text "…"`.
+- **Thread file** — `--file <path>`. Tweet boundaries are auto-detected:
+  1. `**N/M**` markers per tweet (build-in-public `x-thread.md` style), else
+  2. tweets separated by a line containing only `---`, else
+  3. no separators → the whole file is one tweet.
+- **Images** — per tweet, add a line `_image: path_` or `![](path)` inside that
+  tweet; or attach to the first tweet with repeatable `--image <path>`. X takes
+  up to 4 per tweet. Paths are relative to the file.
+- Auto-stripped: `> …` blockquotes (DRAFT banners), `# …` headings, `_(…chars…)_`
+  notes.
+
+Keep each tweet ≤ 280 chars — the script prints the count and flags any over.
+
+## 2. Dry-run (mandatory gate)
+
+Always compose visibly **without sending** first, so the user sees the real
+thread in the X composer:
+
+```bash
+node scripts/post-x.mjs post --file thread.md --headed --dry-run
+```
+
+It types every tweet into the compose modal (adding thread posts via the "+"
+button), attaches images, then holds 30 s and closes — nothing is posted. Show
+the user; get an explicit OK.
+
+## 3. Post for real
+
+Only after the user approves, drop `--dry-run`:
+
+```bash
+node scripts/post-x.mjs post --file thread.md          # or --text "…"
+node scripts/post-x.mjs post --file thread.md --image shot.png --headed
+```
+
+`--headed` shows the browser; default is headless. The script clicks X's
+"Post all" (thread) / "Post" (single) and confirms the composer closed.
+
+## 4. Validate
+
+- **Parse gate** — `--parse-only` prints the parsed tweets + char counts + image
+  paths and exits. Run it whenever the file format is non-obvious.
+- **Dry-run gate** — the headed compose above is the real proof it will post
+  correctly; skipping it has shipped a broken thread before (ambiguous selectors,
+  wrong tweet split).
+- **Session gate** — if the composer never loads, the session expired → re-run
+  `login`.
+
+## 5. Report
+
+Tell the user: how many tweets posted (or composed, for a dry-run), any tweet
+over 280, images attached, and the profile dir used. If a selector failed, say
+which step and that X's UI likely changed (the `data-testid`s in `post-x.mjs`
+are the brittle part).
+
+## Notes
+
+- Selectors used: `tweetTextarea_<i>`, `addButton`, `fileInput`, `tweetButton` —
+  scoped to the compose `[role="dialog"]`. Update these in `scripts/post-x.mjs`
+  if X reworks the composer.
+- The session lives in `~/.config/post-to-x/x-profile` (override `--profile`).
+  It's outside the repo — never commit it.
+- X only; LinkedIn/Mastodon/Bluesky have free APIs — use a scheduler (Postiz,
+  Buffer, Typefully) for those instead of scraping.

@@ -1,63 +1,92 @@
-# SKILL_NAME
+# Post to X
 
-> **This is a template.** Click **Use this template** on GitHub (or
-> `gh repo create <you>/<skill>-skill --template Gamma-Software/skill-template`),
-> then run `./init.sh <skill-slug>` and fill in `SKILL.md`. Delete this banner
-> when done.
-
-A one-line pitch of the skill, as a skill for Claude Code (and any agent that
-supports skills — OpenCode, Codex, Cursor).
+Post a tweet or a multi-tweet thread to **X/Twitter** from text or a file — as a
+skill for Claude Code (and any agent that supports skills — OpenCode, Codex,
+Cursor). It drives the real x.com web UI with Playwright instead of the API,
+because X removed the free API in Feb 2026 (pay-per-use: $0.015/post, $0.20 with
+a link).
 
 ```
-Step1 → Step2 → [human gate] → Step3 → Verify → Clean up
+Login once (manual) → parse text/thread → headed dry-run → [user OK] → post
 ```
+
+> ⚠️ Automated posting is against X's ToS and can get an account flagged. This is
+> for **low-volume, human-paced self-posting** (a release thread, a build-in-public
+> update), not a bulk bot. Always dry-run first.
 
 ## How it works
 
-1. First thing it does.
-2. Second thing.
-3. Validates with measurements, then reports.
+1. **Login once** — opens the real Chrome binary (trusted, avoids X's "browser
+   not trusted" block), you log in by hand, the session persists to
+   `~/.config/post-to-x/x-profile`.
+2. **Compose** — parses a single tweet (`--text`) or a thread file (`**N/M**`
+   markers, `---` separators, or one tweet), attaches images.
+3. **Dry-run gate** — types the whole thread into the X composer *without sending*
+   so you can eyeball it, then posts for real on your OK.
 
 ## Install
 
 ```bash
-npx add-skill Gamma-Software/SKILL_REPO           # all detected agents
-npx add-skill Gamma-Software/SKILL_REPO --global  # globally
+npx add-skill Gamma-Software/post-to-x-skill           # all detected agents
+npx add-skill Gamma-Software/post-to-x-skill --global  # globally
 ```
 
 Or manually:
 
 ```bash
-git clone https://github.com/Gamma-Software/SKILL_REPO.git
-ln -s "$PWD/SKILL_REPO" ~/.claude/skills/SKILL_SLUG   # or copy it
+git clone https://github.com/Gamma-Software/post-to-x-skill.git
+ln -s "$PWD/post-to-x-skill" ~/.claude/skills/post-to-x   # or copy it
+```
+
+Then, once, inside the skill dir:
+
+```bash
+npm install                       # Playwright driver
+node scripts/post-x.mjs login     # authenticate (real Chrome, manual)
 ```
 
 ## Usage
 
-Describe the task — it auto-triggers on the phrases in `SKILL.md`'s
-`description` — or run `/SKILL_SLUG`.
+Ask your agent to "post this thread to X" (auto-triggers on the `description` in
+`SKILL.md`) or run `/post-to-x`. Directly:
+
+```bash
+node scripts/post-x.mjs post --text "shipping day 🚀"
+node scripts/post-x.mjs post --file thread.md --headed --dry-run   # preview
+node scripts/post-x.mjs post --file thread.md                      # send
+node scripts/post-x.mjs post --file thread.md --image a.png --image b.png
+```
 
 | Agent | Global path | Project path |
 |-------|-------------|--------------|
-| Claude Code | `~/.claude/skills/SKILL_SLUG/` | `.claude/skills/SKILL_SLUG/` |
-| OpenCode | `~/.config/opencode/skill/SKILL_SLUG/` | `.opencode/skill/SKILL_SLUG/` |
-| Codex | `~/.codex/skills/SKILL_SLUG/` | `.codex/skills/SKILL_SLUG/` |
-| Cursor | `~/.cursor/skills/SKILL_SLUG/` | `.cursor/skills/SKILL_SLUG/` |
+| Claude Code | `~/.claude/skills/post-to-x/` | `.claude/skills/post-to-x/` |
+| OpenCode | `~/.config/opencode/skill/post-to-x/` | `.opencode/skill/post-to-x/` |
+| Codex | `~/.codex/skills/post-to-x/` | `.codex/skills/post-to-x/` |
+| Cursor | `~/.cursor/skills/post-to-x/` | `.cursor/skills/post-to-x/` |
 
 ## Structure
 
 ```
-SKILL_REPO/
-├── SKILL.md              # the skill itself (frontmatter + procedure)
-├── scripts/              # executable helpers the skill calls (optional)
-├── assets/              # templates/files the skill copies into a project (optional)
-├── references/          # long material the agent reads on demand (optional)
-└── evals/               # trigger / behavior evals (optional)
+post-to-x-skill/
+├── SKILL.md              # the skill (frontmatter + procedure)
+├── scripts/post-x.mjs    # the poster (login / post / dry-run)
+└── package.json          # playwright dependency
 ```
 
 ## Requirements
 
-- List runtime deps here (e.g. Node 18+, bash 3.2+, git).
+- **Node 18+**
+- **Google Chrome** installed (the trusted binary the script drives via
+  `channel: "chrome"`)
+- **Playwright** (`npm install` in the skill dir — driver only, no browser
+  download)
+
+## Limitations
+
+- **X only.** LinkedIn, Mastodon, and Bluesky still have free APIs — use a
+  scheduler (Postiz, Buffer, Typefully) for those.
+- **Brittle by design.** It depends on X's `data-testid`s; if X reworks the
+  composer, update the selectors in `scripts/post-x.mjs`.
 
 ## License
 
