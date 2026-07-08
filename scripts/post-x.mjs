@@ -92,6 +92,66 @@ async function loadPlaywright() {
   return chromium;
 }
 
+// ---------- preflight (`check`) ----------
+async function doCheck() {
+  const rows = [];
+  const add = (name, ok, detail) => rows.push({ name, ok, detail });
+
+  // Node
+  const major = Number(process.versions.node.split(".")[0]);
+  add("Node ≥ 18", major >= 18, `v${process.versions.node}`);
+
+  // Playwright resolvable
+  let chromium = null;
+  try {
+    const tryImport = async (spec) => {
+      const m = await import(spec);
+      return m.chromium ? m.chromium : m.default?.chromium ?? null;
+    };
+    if (PW_ENTRY && existsSync(resolve(PW_ENTRY)))
+      chromium = await tryImport(pathToFileURL(resolve(PW_ENTRY)).href);
+    if (!chromium) chromium = await tryImport("playwright");
+  } catch {
+    /* handled below */
+  }
+  add("Playwright installed", !!chromium, chromium ? "" : "run `npm install` in the skill dir");
+
+  // Google Chrome present (channel it drives). Check known install paths + launchable.
+  const chromePaths = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", // macOS
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable", // linux
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", // windows
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  ];
+  let chromeOk = chromePaths.some((p) => existsSync(p));
+  if (!chromeOk && chromium) {
+    // definitive test: try to launch the chrome channel headless
+    try {
+      const ctx = await chromium.launchPersistentContext(
+        `${homedir()}/.config/post-to-x/.probe`,
+        { headless: true, channel: "chrome" },
+      );
+      await ctx.close();
+      chromeOk = true;
+    } catch {
+      chromeOk = false;
+    }
+  }
+  add("Google Chrome", chromeOk, chromeOk ? "" : "install Google Chrome (channel:\"chrome\")");
+
+  // Logged-in session
+  const loggedIn = existsSync(`${PROFILE_DIR}/Default`);
+  add("X session (login)", loggedIn, loggedIn ? PROFILE_DIR : "run `node scripts/post-x.mjs login`");
+
+  console.log("Preflight — post-to-x\n");
+  for (const r of rows)
+    console.log(`  ${r.ok ? "✓" : "✗"} ${r.name}${r.detail ? `  — ${r.detail}` : ""}`);
+  const allOk = rows.every((r) => r.ok);
+  console.log(`\n${allOk ? "✓ ready to post." : "✗ resolve the ✗ items above, then re-run `check`."}`);
+  process.exit(allOk ? 0 : 1);
+}
+
 // ---------- input parsing ----------
 function extractImages(chunk, baseDir) {
   const images = [];
@@ -226,7 +286,9 @@ async function doPost(tweets) {
 }
 
 // ---------- main ----------
-if (cmd === "login") {
+if (cmd === "check") {
+  await doCheck();
+} else if (cmd === "login") {
   await doLogin();
 } else if (cmd === "post") {
   const tweets = parseInput();
@@ -246,7 +308,8 @@ if (cmd === "login") {
 } else {
   console.error(
     "Usage:\n" +
-      "  node post-x.mjs login\n" +
+      "  node post-x.mjs check                     # verify prerequisites\n" +
+      "  node post-x.mjs login                     # authenticate once (manual)\n" +
       "  node post-x.mjs post --text \"…\"  |  --file <thread.md>  [--image <p>]…\n" +
       "         [--headed] [--dry-run] [--parse-only] [--profile <dir>] [--pw <path>]",
   );
