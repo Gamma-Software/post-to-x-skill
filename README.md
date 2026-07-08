@@ -42,8 +42,12 @@ Then, once, inside the skill dir:
 
 ```bash
 npm install                       # Playwright driver
+node scripts/post-x.mjs check     # preflight: Node / Playwright / Chrome / login
 node scripts/post-x.mjs login     # authenticate (real Chrome, manual)
 ```
+
+Run `check` any time to verify prerequisites — it prints ✓/✗ per item with the
+fix for each, and exits non-zero until everything is ready.
 
 ## Usage
 

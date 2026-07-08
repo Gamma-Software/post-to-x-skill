@@ -20,24 +20,40 @@ Login once (manual) → parse text/thread → compose in a headed dry-run → [u
 > thread, a build-in-public update — not a bulk bot. Always dry-run first, keep
 > delays human, and never post on the user's behalf without an explicit go.
 
-## 0. One-time setup
+## 0. Onboarding — run `check` first
 
-The script needs **Playwright** and **Google Chrome** installed (Chrome is the
-trusted binary; Playwright only supplies the driver — no browser download).
+**Always start here.** The `check` command is the preflight gate: it verifies every
+prerequisite and tells you exactly what's missing, so you never hit a cryptic
+failure mid-post.
 
 ```bash
-cd <skill-dir> && npm install          # installs playwright into the skill
+node scripts/post-x.mjs check
 ```
 
-Then authenticate once — opens real Chrome; the user logs in by hand (password +
-2FA), the session persists to `~/.config/post-to-x/x-profile`:
+It checks four things and prints ✓/✗ per line:
+
+| Check | Fix if ✗ |
+|-------|----------|
+| **Node ≥ 18** | upgrade Node |
+| **Playwright installed** | `cd <skill-dir> && npm install` (driver only — no browser download) |
+| **Google Chrome** | install Google Chrome — the trusted binary it drives via `channel:"chrome"` (not just Chromium) |
+| **X session (login)** | run the login step below |
+
+Resolve every ✗ and re-run `check` until it prints `✓ ready to post.` Only then
+proceed. Do NOT skip to `post` — a missing prereq surfaces as an opaque Playwright
+error otherwise.
+
+### Login (the one manual step)
+
+If `check` flags the session, authenticate once — opens real Chrome, the user logs
+in by hand (password + 2FA), the session persists to `~/.config/post-to-x/x-profile`
+and is reused for every later post:
 
 ```bash
 node scripts/post-x.mjs login
 ```
 
-If `channel: "chrome"` errors, Chrome isn't found — install Google Chrome (not
-just Chromium). The login window waits up to 5 min for a logged-in state.
+The login window waits up to 5 min for a logged-in state.
 
 ## 1. Prepare the content
 
