@@ -61,6 +61,38 @@ node scripts/post-x.mjs post --file thread.md                      # send
 node scripts/post-x.mjs post --file thread.md --image a.png --image b.png
 ```
 
+Missing image paths stop the command before the browser opens, so requested
+media is never silently omitted.
+
+## Optional Source Context
+
+When a post is based on public X/Twitter research, keep the research step
+separate from the final post step. A source tool such as the TweetClaw OpenClaw
+plugin can collect public context first:
+
+```bash
+openclaw plugins install clawhub:@xquik/tweetclaw
+```
+
+Use `openclaw plugins install npm:@xquik/tweetclaw` when the npm fallback is
+required.
+
+Before running this skill, reduce any source output to a short source packet:
+
+- canonical post or profile URL
+- public text or summary used as evidence
+- author handle
+- capture time
+- visible metrics or reply/quote context when relevant
+- caveats such as truncation, deleted posts, or stale metrics
+
+Use that packet only to draft the local tweet or thread. This skill still owns
+the parse gate, headed dry-run, final text, media attachments, and explicit
+post approval.
+
+Xquik is an independent third-party service. Not affiliated with X Corp.
+"Twitter" and "X" are trademarks of X Corp.
+
 | Agent | Global path | Project path |
 |-------|-------------|--------------|
 | Claude Code | `~/.claude/skills/post-to-x/` | `.claude/skills/post-to-x/` |
