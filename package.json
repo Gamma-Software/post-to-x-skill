@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "login": "node scripts/post-x.mjs login",
-    "post": "node scripts/post-x.mjs post"
+    "post": "node scripts/post-x.mjs post",
+    "test": "node --test"
   },
   "dependencies": {
     "playwright": "^1.55.0"

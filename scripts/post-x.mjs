@@ -171,11 +171,11 @@ function extractImages(chunk, baseDir) {
     kept.push(line);
   }
   const text = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { text, images: images.filter(existsSync) };
+  return { text, images };
 }
 function parseInput() {
   const text = opt("text");
-  const globalImgs = opts("image").map((p) => resolve(p)).filter(existsSync);
+  const globalImgs = opts("image").map((p) => resolve(p));
   if (text) return [{ text: text.trim(), images: globalImgs }];
 
   const file = opt("file");
@@ -200,6 +200,17 @@ function parseInput() {
   }
   if (globalImgs.length && tweets[0]) tweets[0].images.push(...globalImgs);
   return tweets;
+}
+
+function validateImages(tweets) {
+  const missing = [
+    ...new Set(
+      tweets.flatMap((tweet) => tweet.images).filter((image) => !existsSync(image)),
+    ),
+  ];
+  if (!missing.length) return;
+  console.error(`✗ image file not found:\n${missing.map((image) => `  ${image}`).join("\n")}`);
+  process.exit(1);
 }
 
 // ---------- commands ----------
@@ -296,6 +307,7 @@ if (cmd === "check") {
     console.error("✗ nothing to post — check --text / --file.");
     process.exit(1);
   }
+  validateImages(tweets);
   console.log(`Parsed ${tweets.length} tweet(s):`);
   tweets.forEach((t, i) => {
     const over = t.text.length > 280 ? "  ⚠️ >280" : "";
